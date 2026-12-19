@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------- base ---
 
-FROM node:18 as base
+FROM node:25 as base
 
 RUN mkdir -p /opt/app
 WORKDIR /opt/app
