@@ -4,9 +4,10 @@ locals {
   auth_service_enabled       = local.enabled && var.auth_service_config.enabled
   urlrewrite_service_enabled = local.enabled && var.urlrewrite_service_config.enabled
 
-  aws_account_id  = one(data.aws_caller_identity.current.*.account_id)
-  aws_region_name = one(data.aws_region.current.*.region)
-  aws_partition   = one(data.aws_partition.current.*.partition)
+  # tflint-ignore: terraform_unused_declarations
+  aws_account_id  = one(data.aws_caller_identity.current[*].account_id)
+  aws_region_name = one(data.aws_region.current[*].region)
+  aws_partition   = one(data.aws_partition.current[*].partition)
 
   service_config = {
     rewrite_url = {
