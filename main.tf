@@ -170,7 +170,7 @@ module "mw_auth_service_label" {
 
 module "auth_service_code" {
   source  = "cruxstack/artifact-packager/docker"
-  version = "1.3.2"
+  version = "1.4.0"
 
   enabled                = local.auth_service_enabled
   attributes             = ["auth"]
@@ -248,7 +248,7 @@ module "mw_urlrewrite_service_label" {
 
 module "urlrewrite_service_code" {
   source  = "cruxstack/artifact-packager/docker"
-  version = "1.3.2"
+  version = "1.4.0"
 
   enabled                = local.urlrewrite_service_enabled
   attributes             = ["urlrewrite"]
