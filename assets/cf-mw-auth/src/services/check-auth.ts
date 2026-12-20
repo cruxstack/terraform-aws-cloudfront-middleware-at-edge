@@ -5,7 +5,7 @@ import type { IAuthOptions } from './bases/base-auth';
 import type { AppJwtDecoderDecodedTokens } from '../commons/jwt-verifier';
 import type { AppRequestData } from '../commons/types';
 
-export interface ICheckAuthOptions extends IAuthOptions { }
+export type ICheckAuthOptions = IAuthOptions;
 
 export class CheckAuthService extends BaseAuth {
   constructor(opts: ICheckAuthOptions) {

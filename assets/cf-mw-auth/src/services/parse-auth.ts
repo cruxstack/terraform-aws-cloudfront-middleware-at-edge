@@ -1,4 +1,4 @@
-import { serialize as cookieSerialize } from 'cookie';
+import { stringifySetCookie } from 'cookie';
 import { logger } from '../commons/logger';
 import { encodeBase64 } from '../commons/utils';
 import { BaseAuth } from './bases/base-auth';
@@ -11,7 +11,7 @@ export interface AppCognitoPkceData {
   pkceCodeChallenge: string;
 }
 
-export interface IParseAuthOptions extends IAuthOptions { }
+export type IParseAuthOptions = IAuthOptions;
 
 export class ParseAuthService extends BaseAuth {
   constructor(opt: IParseAuthOptions) {
@@ -45,32 +45,44 @@ export class ParseAuthService extends BaseAuth {
     const cognitoCookieKeyPrefix = `CognitoIdentityServiceProvider.${this._config.cognitoIdpClientId}`;
     const cognitoCookieUserKeyPrefix = `${cognitoCookieKeyPrefix}.${cognitoUserId}`;
     return [
-      cookieSerialize('amplify-signin-with-hostedUI', 'true', {
+      stringifySetCookie({
+        name: 'amplify-signin-with-hostedUI',
+        value: 'true',
         path: '/',
         sameSite: 'lax',
         secure: true,
       }),
-      cookieSerialize(`${cognitoCookieKeyPrefix}.LastAuthUser`, cognitoUserId, {
+      stringifySetCookie({
+        name: `${cognitoCookieKeyPrefix}.LastAuthUser`,
+        value: cognitoUserId,
         path: '/',
         sameSite: 'lax',
         secure: true,
       }),
-      cookieSerialize(`${cognitoCookieUserKeyPrefix}.accessToken`, tokenData.access_token, {
+      stringifySetCookie({
+        name: `${cognitoCookieUserKeyPrefix}.accessToken`,
+        value: tokenData.access_token,
         path: '/',
         sameSite: 'lax',
         secure: true,
       }),
-      cookieSerialize(`${cognitoCookieUserKeyPrefix}.idToken`, tokenData.id_token, {
+      stringifySetCookie({
+        name: `${cognitoCookieUserKeyPrefix}.idToken`,
+        value: tokenData.id_token,
         path: '/',
         sameSite: 'lax',
         secure: true,
       }),
-      cookieSerialize(`${cognitoCookieUserKeyPrefix}.refreshToken`, tokenData.refresh_token, {
+      stringifySetCookie({
+        name: `${cognitoCookieUserKeyPrefix}.refreshToken`,
+        value: tokenData.refresh_token,
         path: '/',
         secure: true,
         sameSite: 'lax',
       }),
-      cookieSerialize(`${cognitoCookieUserKeyPrefix}.tokenScopesString`, this._config.cognitoIdpClientScopes.join(' '), {
+      stringifySetCookie({
+        name: `${cognitoCookieUserKeyPrefix}.tokenScopesString`,
+        value: this._config.cognitoIdpClientScopes.join(' '),
         path: '/',
         sameSite: 'lax',
         secure: true,

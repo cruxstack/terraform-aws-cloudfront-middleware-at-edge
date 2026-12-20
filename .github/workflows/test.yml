@@ -2,26 +2,50 @@ name: test
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions: {}
+
+env:
+  TF_IN_AUTOMATION: true
 
 jobs:
   test-code:
+    name: test-code
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7.2.0
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 18
+          persist-credentials: false
+
+      # each image runs lint and tests before it builds
+      - name: Build cf-mw-auth
+        run: docker build --progress=plain --target package assets/cf-mw-auth
+
+      - name: Test cf-mw-urlrewrite
+        run: docker build --progress=plain --target test assets/cf-mw-urlrewrite
 
   test-tf:
+    name: test-tf
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+
       - name: Lint Terraform
         uses: cruxstack/terraform-lint-module-action@3234e8891a07eb264f4f4ca9538113ccc8538ad8 # v1.0.1
+
+      - name: Lint GitHub Actions
+        uses: cruxstack/gh-lint-workflows-action@b6b3814824afb01bf8c130a3063a4ea0a8e37af2 # v1.0.0

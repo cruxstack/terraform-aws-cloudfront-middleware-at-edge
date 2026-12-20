@@ -60,7 +60,7 @@ describe('AppJwtVerifier class', () => {
     const decoder = new AppJwtDecoder(mockAppAuthServiceConfig as any, verifierCntr);
     await decoder.verify('', '');
 
-    expect(verifierClient.verify).toBeCalledTimes(2);
+    expect(verifierClient.verify).toHaveBeenCalledTimes(2);
   });
 
   it('should decode token via dependency inversion', async () => {
@@ -75,7 +75,7 @@ describe('AppJwtVerifier class', () => {
     const decoder = new AppJwtDecoder(mockAppAuthServiceConfig as any, verifierCntr);
     const decodedTokens = await decoder.decode('', '');
 
-    expect(verifierClient.verify).toBeCalledTimes(2);
+    expect(verifierClient.verify).toHaveBeenCalledTimes(2);
     expect(decodedTokens).toStrictEqual({ accessToken: {}, idToken: {} });
   });
 

@@ -20,11 +20,11 @@ describe('AppLogger class', () => {
     logger.trace('foobar');
     logger.warn('foobar');
 
-    expect(libLoggerClient.debug).toBeCalledTimes(1);
-    expect(libLoggerClient.error).toBeCalledTimes(1);
-    expect(libLoggerClient.info).toBeCalledTimes(1);
-    expect(libLoggerClient.trace).toBeCalledTimes(1);
-    expect(libLoggerClient.warn).toBeCalledTimes(1);
+    expect(libLoggerClient.debug).toHaveBeenCalledTimes(1);
+    expect(libLoggerClient.error).toHaveBeenCalledTimes(1);
+    expect(libLoggerClient.info).toHaveBeenCalledTimes(1);
+    expect(libLoggerClient.trace).toHaveBeenCalledTimes(1);
+    expect(libLoggerClient.warn).toHaveBeenCalledTimes(1);
   });
 
   afterEach(() => {

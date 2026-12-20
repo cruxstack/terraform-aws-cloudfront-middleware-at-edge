@@ -6,7 +6,7 @@ import { ICrypter } from './types';
 import { isBase64 } from '../commons/utils';
 
 describe('AwsCrypter serivce', () => {
-  let mockKeyId = 'FAKE_KEY';
+  const mockKeyId = 'FAKE_KEY';
 
   let mockKmsDecryptInput: DecryptCommandInput;
 
@@ -38,7 +38,7 @@ describe('AwsCrypter serivce', () => {
     mockKmsEncryptOutput = {
       $metadata: {},
       CiphertextBlob: Buffer.from('test'),
-      EncryptionAlgorithm: 'test',
+      EncryptionAlgorithm: 'SYMMETRIC_DEFAULT',
       KeyId: mockKeyId,
     };
   });
