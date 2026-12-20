@@ -29,7 +29,7 @@ output "auth_services" {
 }
 
 output "auth_routes" {
-  description = "Details of the created AWS Lambda functions for each of the auth services"
+  description = "CloudFront cache behaviors for the auth routes, each with its Lambda@Edge association. Empty when auth is disabled."
 
   value = local.auth_service_enabled ? [
     {
@@ -87,7 +87,7 @@ output "auth_routes" {
 }
 
 output "urlrewrite_services" {
-  description = "Details of the created AWS Lambda functions for each of the auth services"
+  description = "The `rewrite_url` function: whether it is enabled, and its versioned ARN, name and version."
 
   value = {
     rewrite_url = {

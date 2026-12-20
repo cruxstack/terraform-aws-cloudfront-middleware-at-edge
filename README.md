@@ -1,99 +1,148 @@
-# Terraform Module: CloudFront Middleware-at-Edge
+# terraform-aws-cloudfront-middleware-at-edge
 
-This Terraform module deploys customizable and reusable Lambda@Edge functions
-that provide middleware for AWS CloudFront.
+Terraform module to deploy Lambda@Edge middleware for CloudFront: Amazon
+Cognito sign-in for a site, and URL rewrites driven by a
+[Rego](https://www.openpolicyagent.org/docs/policy-language) policy.
 
-## Middlewares
+## Features
 
-- **`auth-at-edge`**: Also known as `cognito-at-edge`, this feature provides
-  authentication and authorization to restrict access to a site hosted on
-  CloudFront. Users can _optionally_ customize the authorization rules via an
-  Open Policy Agent (OPA) policy.
-- **`url-rewriter`**: This feature rewrites the URLs of requests. Users can
-  define URL rewrite rules via an Open Policy Agent (OPA) policy.
+- Require Cognito sign-in before CloudFront serves a site
+- Decide who gets in with an optional Rego policy over the user's tokens
+- Rewrite or redirect request URLs with a Rego policy
+- Cache behaviors for the sign-in routes, ready to add to a distribution
+- Runs at the edge, with no servers to manage
 
 ## Usage
 
 ```hcl
 module "cloudfront_middleware_at_edge" {
-  source  = "cruxstack/cloudfront-middleware-at-edge/aws"
-  version = "x.x.x"
+  source = "github.com/cruxstack/terraform-aws-cloudfront-middleware-at-edge?ref=v0.x.x"
 
   auth_service_config = {
-    enabled                   = true
-    cognito_idp_arn           = "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_TESTPOOL"
-    cognito_idp_domain        = "test.auth.us-east-1.amazoncognito.com"
-    cognito_idp_client_id     = "your-client-id"
-    cognito_idp_client_secret = "your-client-secret"
+    cognito_idp_arn           = "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_EXAMPLE"
+    cognito_idp_domain        = "example.auth.us-east-1.amazoncognito.com"
+    cognito_idp_client_id     = "example-client-id"
+    cognito_idp_client_secret = "example-client-secret"
     cognito_idp_client_scopes = ["openid", "email", "profile"]
-
-    cognito_idp_jwks = {
-      keys = [
-        { "alg": "RS256", "e": "AQAB", "kid": "...", "kty": "RSA", "n": "...", "use": "sig" },
-        { "alg": "RS256", "e": "AQAB", "kid": "...", "kty": "RSA", "n": "...", "use": "sig" },
-      ]
-    }
+    cognito_idp_jwks          = jsondecode(data.http.cognito_jwks.response_body)
   }
+}
 
-  urlrewrite_service_config = {
-    enabled    = true
-    policy_content = <<-EOF
-      package urlrewriter
-      result := []
-    EOF
-  }
+data "http" "cognito_jwks" {
+  url = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_EXAMPLE/.well-known/jwks.json"
 }
 ```
 
+Lambda@Edge functions must be created in `us-east-1`, so give the module an
+AWS provider for that region. The machine running Terraform needs Docker,
+which builds the functions. See [`examples/complete`](examples/complete) for a
+site on S3 and CloudFront with sign-in.
+
 ## Inputs
 
-In addition to the variables documented below, this module includes several
-other optional variables (e.g., `name`, `tags`, etc.) provided by the
-`cloudposse/label/null` module. Please refer to its [documentation](https://registry.terraform.io/modules/cloudposse/label/null/latest)
-for more details on these variables.
+This module also accepts the [`cloudposse/label/null`](https://registry.terraform.io/modules/cloudposse/label/null/latest) context inputs, such as `name`, `tags` and `context`.
 
-| Name                      | Description                                                               |  Type  | Default | Required |
-|---------------------------|---------------------------------------------------------------------------|:------:|:-------:|:--------:|
-| auth_service_config       | Configuration details for the authentication service. More details below. | object |  `{}`   |    no    |
-| urlrewrite_service_config | Configuration details for the URL rewrite service, More details below.    | object |  `{}`   |    no    |
-| aws_account_id            | The AWS account ID that the module will be deployed in                    | string |  `""`   |    no    |
-| aws_region_name           | The AWS region name where the module will be deployed                     | string |  `""`   |    no    |
+| Name | Description | Type | Default | Required |
+| --- | --- | --- | --- | --- |
+| `auth_service_config` | Configuration details for the authentication service | `object` | n/a | yes |
+| `urlrewrite_service_config` | Configuration details for the URL rewrite service | `object` | `{}` | no |
 
-### `auth_service_config`
-
-| Property                  | Description                                    | Type                                 | Default  | Required |
-|---------------------------|------------------------------------------------|--------------------------------------|----------|----------|
-| enabled                   | Enable the authentication service              | bool                                 | `true`   | no       |
-| log_level                 | Logging level                                  | string                               | `"info"` | no       |
-| aws_region                | AWS region for the service                     | string                               | `null`   | no       |
-| cognito_idp_arn           | ARN of the Cognito Identity Provider           | string                               | n/a      | yes      |
-| cognito_idp_domain        | Domain of the Cognito Identity Provider        | string                               | n/a      | yes      |
-| cognito_idp_jwks          | JWKS of the Cognito Identity Provider          | object({ keys = list(map(string)) }) | n/a      | yes      |
-| cognito_idp_client_id     | Client ID of the Cognito Identity Provider     | string                               | n/a      | yes      |
-| cognito_idp_client_secret | Client secret of the Cognito Identity Provider | string                               | n/a      | yes      |
-| cognito_idp_client_scopes | Client scopes of the Cognito Identity Provider | list(string)                         | n/a      | yes      |
-| opa_policy_content        | Content of the OPA policy                      | string                               | `null`   | no       |
-| opa_policy_data           | Data for the OPA policy                        | map(string)                          | `{}`     | no       |
-
-### `urlrewrite_service_config`
-
-| Property       | Description                       | Type   | Default                               | Required |
-|----------------|-----------------------------------|--------|---------------------------------------|----------|
-| enabled        | Enable the URL rewrite service    | bool   | `false`                               | no       |
-| log_level      | Logging level                     | string | `"info"`                              | no       |
-| aws_region     | AWS region for the service        | string | `null`                                | no       |
-| policy_content | Content of the URL rewrite policy | string | `"package urlrewriter\nresult := []"` | no       |
+See the [registry](https://registry.terraform.io/modules/cruxstack/cloudfront-middleware-at-edge/aws/latest?tab=inputs)
+for every input.
 
 ## Outputs
 
-| Name                | Description                                                               |
-|---------------------|---------------------------------------------------------------------------|
-| auth_services       | Details of the created AWS Lambda functions for each of the auth services |
-| auth_routes         | Route configurations for the auth services                                |
-| urlrewrite_services | Details of the created AWS Lambda function for the URL rewrite service    |
+| Name | Description |
+| --- | --- |
+| `auth_routes` | CloudFront cache behaviors for the auth routes, each with its Lambda@Edge association. Empty when auth is disabled. |
+| `auth_services` | The `check_auth`, `parse_auth`, `refresh_auth` and `revoke_auth` functions: whether each is enabled and its versioned ARN. |
+| `urlrewrite_services` | The `rewrite_url` function: whether it is enabled, and its versioned ARN, name and version. |
 
-## Contributing
+## Authentication
 
-We welcome contributions to this project. For information on setting up a
-development environment and how to make a contribution, see [CONTRIBUTING](./CONTRIBUTING.md)
-documentation.
+`auth_service_config` fields:
+
+| Field | Description | Type | Default | Required |
+| --- | --- | --- | --- | --- |
+| `enabled` | Deploy the auth functions. | `bool` | `true` | no |
+| `log_level` | Log level of the functions. | `string` | `"info"` | no |
+| `cognito_idp_arn` | ARN of the user pool. | `string` | n/a | yes |
+| `cognito_idp_domain` | Domain of the user pool's hosted UI. | `string` | n/a | yes |
+| `cognito_idp_jwks` | The user pool's JSON Web Key Set. | `object({ keys = list(map(string)) })` | n/a | yes |
+| `cognito_idp_client_id` | ID of the app client. | `string` | n/a | yes |
+| `cognito_idp_client_secret` | Secret of the app client. | `string` | n/a | yes |
+| `cognito_idp_client_scopes` | OAuth scopes to request. | `list(string)` | n/a | yes |
+| `opa_policy_content` | Rego policy that authorizes signed-in users. | `string` | `null` | no |
+| `opa_policy_data` | Data passed to the policy as `data`. | `map(string)` | `{}` | no |
+
+The app client needs a secret, the authorization code grant, and
+`https://<your domain>/_edge/auth/signin` as a callback URL.
+
+To wire the functions into a distribution:
+
+- Associate `auth_services.check_auth.fn_arn` with the default cache behavior
+  as a `viewer-request` function. Requests without valid Cognito tokens are
+  redirected to the hosted UI.
+- Add each item of `auth_routes` as an ordered cache behavior. These paths
+  never reach the origin, so any origin will do; the example uses a
+  placeholder.
+
+Without `opa_policy_content`, every signed-in user is allowed. A policy must
+use `package auth_at_edge_authz` and define `results`, a list whose first item
+is `{ "allowed": <bool>, "message": <string> }`. The input has `request`
+(`host`, `path`, `querystring`, `cookies`) and `tokens` (`idToken`,
+`accessToken`, decoded). This policy allows users whose email matches a
+pattern in `opa_policy_data`:
+
+```rego
+package auth_at_edge_authz
+
+import future.keywords.if
+
+default results := [{"allowed": false, "message": "unauthorized access"}]
+
+results := [{"allowed": true, "message": ""}] if {
+    patterns := split(data.email_patterns, ",")
+    regex.match(patterns[_], input.tokens.idToken.email)
+}
+```
+
+```hcl
+opa_policy_data = { email_patterns = "@example\\.com$" }
+```
+
+## URL rewrites
+
+`urlrewrite_service_config` fields:
+
+| Field | Description | Type | Default |
+| --- | --- | --- | --- |
+| `enabled` | Deploy the URL rewrite function. | `bool` | `false` |
+| `log_level` | Log level of the function. | `string` | `"info"` |
+| `policy_content` | Rego policy that rewrites URLs. | `string` | a policy that changes nothing |
+
+The policy must use `package urlrewriter` and define `result`, a list whose
+first item is applied. The input has `uri`, `uri_parts` (the path split on
+`/`) and `querystring`. Each item has `uri`, `querystring` and an optional
+`action`: `FORWARD` (the default) rewrites the request, and `REDIRECT_301` or
+`REDIRECT_302` redirects the viewer. An empty list leaves the request as is.
+
+```rego
+package urlrewriter
+
+import future.keywords.if
+
+default result := []
+
+# serve /docs/ from /docs/index.html
+result := [{"uri": concat("", [input.uri, "index.html"]), "querystring": input.querystring}] if {
+    endswith(input.uri, "/")
+}
+```
+
+Associate `urlrewrite_services.rewrite_url.fn_arn` with a cache behavior as a
+`viewer-request` or `origin-request` function.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

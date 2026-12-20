@@ -21,7 +21,7 @@
     "tsc": "npx tsc",
     "lint": "npx eslint src/**/*.ts"
   },
-  "license": "ISC",
+  "license": "Apache-2.0",
   "dependencies": {
     "@open-policy-agent/opa-wasm": "^1.10.0",
     "pino": "^10.4.0"
