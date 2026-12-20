@@ -18,6 +18,8 @@ export class CheckAuthService extends BaseAuth {
     const cookies = request.cookies;
 
     const verifiedTokens = await this._readTokens(cookies.userTokenAccess, cookies.userTokenId);
+    if (!verifiedTokens && cookies.userTokenRefresh)
+      return this._respondWithRefreshRedirect({ request });
     if (!verifiedTokens)
       return this._respondWithLoginRedirect({ request });
 

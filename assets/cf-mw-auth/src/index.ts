@@ -5,6 +5,8 @@ import { logger } from './commons/logger';
 import { Crypter } from './crypto/crypter';
 import { CheckAuthService } from './services/check-auth';
 import { ParseAuthService } from './services/parse-auth';
+import { RefreshAuthService } from './services/refresh-auth';
+import { RevokeAuthService } from './services/revoke-auth';
 import { OpaPolicy } from './opa/opa-policy';
 import type { CloudFrontRequestEvent, CloudFrontRequestHandler } from 'aws-lambda';
 import type { CloudFrontRequestHandlerInitializer, ICloudFrontRequestService, ICloudFrontRequestServiceConstructor } from './commons/types';
@@ -53,3 +55,7 @@ const init: CloudFrontRequestHandlerInitializer = (svcConstructor: ICloudFrontRe
 export const checkAuthHandler: CloudFrontRequestHandler = init(CheckAuthService);
 
 export const parseAuthHandler: CloudFrontRequestHandler = init(ParseAuthService);
+
+export const refreshAuthHandler: CloudFrontRequestHandler = init(RefreshAuthService);
+
+export const revokeAuthHandler: CloudFrontRequestHandler = init(RevokeAuthService);

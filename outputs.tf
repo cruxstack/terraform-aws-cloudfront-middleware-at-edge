@@ -8,15 +8,15 @@ output "auth_services" {
     }
     parse_auth = {
       enabled = local.service_config.parse_auth.enabled
-      fn_arn  = local.service_config.check_auth.enabled ? try("${aws_lambda_function.auth_service["parse_auth"].arn}:${aws_lambda_function.auth_service["parse_auth"].version}", "") : null
+      fn_arn  = local.service_config.parse_auth.enabled ? try("${aws_lambda_function.auth_service["parse_auth"].arn}:${aws_lambda_function.auth_service["parse_auth"].version}", "") : null
     }
     refresh_auth = {
       enabled = local.service_config.refresh_auth.enabled
-      fn_arn  = local.service_config.check_auth.enabled ? try("${aws_lambda_function.auth_service["refresh_auth"].arn}:${aws_lambda_function.auth_service["refresh_auth"].version}", "") : null
+      fn_arn  = local.service_config.refresh_auth.enabled ? try("${aws_lambda_function.auth_service["refresh_auth"].arn}:${aws_lambda_function.auth_service["refresh_auth"].version}", "") : null
     }
     revoke_auth = {
       enabled = local.service_config.revoke_auth.enabled
-      fn_arn  = local.service_config.check_auth.enabled ? try("${aws_lambda_function.auth_service["revoke_auth"].arn}:${aws_lambda_function.auth_service["revoke_auth"].version}", "") : null
+      fn_arn  = local.service_config.revoke_auth.enabled ? try("${aws_lambda_function.auth_service["revoke_auth"].arn}:${aws_lambda_function.auth_service["revoke_auth"].version}", "") : null
     }
   }
 

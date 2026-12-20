@@ -27,8 +27,8 @@ jobs:
       - name: Build cf-mw-auth
         run: docker build --progress=plain --target package assets/cf-mw-auth
 
-      - name: Test cf-mw-urlrewrite
-        run: docker build --progress=plain --target test assets/cf-mw-urlrewrite
+      - name: Build cf-mw-urlrewrite
+        run: docker build --progress=plain --target package assets/cf-mw-urlrewrite
 
   test-tf:
     name: test-tf

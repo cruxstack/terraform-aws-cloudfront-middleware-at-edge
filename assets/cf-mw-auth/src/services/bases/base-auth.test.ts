@@ -93,13 +93,13 @@ describe('BaseAuthService', () => {
     const mockAxios = new AxiosMockAdapter(axios);
     mockAxios
       .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
-      .replyOnce(400, {}, { 'content-type': 'application/json' })
+      .replyOnce(503, {}, { 'content-type': 'application/json' })
       .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
-      .replyOnce(400, {}, { 'content-type': 'application/json' })
+      .replyOnce(503, {}, { 'content-type': 'application/json' })
       .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
-      .replyOnce(400, {}, { 'content-type': 'application/json' })
+      .replyOnce(503, {}, { 'content-type': 'application/json' })
       .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
-      .replyOnce(400, {}, { 'content-type': 'application/json' })
+      .replyOnce(503, {}, { 'content-type': 'application/json' })
       .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
       .replyOnce(200, {}, { 'content-type': 'application/json' });
     const crypter = {
@@ -121,6 +121,28 @@ describe('BaseAuthService', () => {
     }
 
     expect(error).toBeUndefined();
+  });
+
+  it('should not reattempt a cognito request that cognito rejects', async () => {
+    class TestAuthService extends BaseAuth {
+      public sendCognitoRequest = async (url: string, data: any, opts: any) => {
+        return this._sendCognitoRequestWithRetry(url, data, opts);
+      };
+    }
+    const config = new AppConfig();
+    const mockAxios = new AxiosMockAdapter(axios);
+    mockAxios
+      .onPost(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`)
+      .reply(400, { error: 'invalid_grant' }, { 'content-type': 'application/json' });
+    const crypter = {} as any;
+    const decoder = {} as any;
+
+    await config.update(AppConfigSource.STATIC, mockAppAuthServiceConfig);
+    const service = new TestAuthService({ config, crypter, decoder });
+
+    await expect(service.sendCognitoRequest(`https://${mockAppAuthServiceConfig.cognitoIdpDomain}/oauth2/token`, {}, { headers: {} }))
+      .rejects.toThrow('cognito rejected the request: 400');
+    expect(mockAxios.history.post).toHaveLength(1);
   });
 
   it('should reattempt cognito request multiple times until it fails for too many attempts', async () => {

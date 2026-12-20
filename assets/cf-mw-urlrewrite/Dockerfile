@@ -1,6 +1,10 @@
 # ------------------------------------------------------------------- base ---
 
+FROM openpolicyagent/opa:1.23.3-static AS opa
+
 FROM node:26.15.1-trixie-slim AS base
+
+COPY --from=opa /opa /usr/bin/opa
 
 RUN mkdir -p /opt/app
 WORKDIR /opt/app
@@ -18,15 +22,11 @@ ADD ./ ./
 
 FROM base AS test
 
-RUN npm run lint && npm run test
+RUN npm run lint && npm run test && npm run opa-test
 
 # ------------------------------------------------------------------- build ---
 
-FROM openpolicyagent/opa:0.47.4-static AS opa
-
 FROM test AS build
-
-COPY --from=opa /opa /usr/bin/opa
 
 RUN npm run build
 

@@ -1,10 +1,7 @@
-import { stringifySetCookie } from 'cookie';
 import { logger } from '../commons/logger';
-import { encodeBase64 } from '../commons/utils';
 import { BaseAuth } from './bases/base-auth';
-import type { RequestOptions } from 'https';
 import type { CloudFrontRequest, CloudFrontRequestResult } from 'aws-lambda';
-import type { IAuthOptions } from './bases/base-auth';
+import type { CognitoTokenResponse, IAuthOptions } from './bases/base-auth';
 
 export interface AppCognitoPkceData {
   pkceCodeVerifier: string;
@@ -28,76 +25,20 @@ export class ParseAuthService extends BaseAuth {
 
     const state = await this._decryptState(String(request.querystring.state || ''));
     const userTokens = await this._sendCognitoTokenRequest(request.host, request.querystring.code, state as AppCognitoPkceData);
-    const cognitoAmplifyCookies = await this._generateCognitoAmplifyCookies(userTokens);
+    const cognitoAmplifyCookies = await this._buildTokenCookies(userTokens);
 
     return this._respondWithRedirect({
       response: {
-        location: state.redirectedFromUrl,
+        location: this._safeRedirectUrl(state.redirectedFromUrl, request.host),
         cookies: cognitoAmplifyCookies,
       },
       request,
     });
   };
 
-  private readonly _generateCognitoAmplifyCookies = async (tokenData: Record<string, any>) => {
-    const idTokenData = await this._decoder.decodeIdToken(tokenData.id_token);
-    const cognitoUserId = idTokenData['cognito:username'];
-    const cognitoCookieKeyPrefix = `CognitoIdentityServiceProvider.${this._config.cognitoIdpClientId}`;
-    const cognitoCookieUserKeyPrefix = `${cognitoCookieKeyPrefix}.${cognitoUserId}`;
-    return [
-      stringifySetCookie({
-        name: 'amplify-signin-with-hostedUI',
-        value: 'true',
-        path: '/',
-        sameSite: 'lax',
-        secure: true,
-      }),
-      stringifySetCookie({
-        name: `${cognitoCookieKeyPrefix}.LastAuthUser`,
-        value: cognitoUserId,
-        path: '/',
-        sameSite: 'lax',
-        secure: true,
-      }),
-      stringifySetCookie({
-        name: `${cognitoCookieUserKeyPrefix}.accessToken`,
-        value: tokenData.access_token,
-        path: '/',
-        sameSite: 'lax',
-        secure: true,
-      }),
-      stringifySetCookie({
-        name: `${cognitoCookieUserKeyPrefix}.idToken`,
-        value: tokenData.id_token,
-        path: '/',
-        sameSite: 'lax',
-        secure: true,
-      }),
-      stringifySetCookie({
-        name: `${cognitoCookieUserKeyPrefix}.refreshToken`,
-        value: tokenData.refresh_token,
-        path: '/',
-        secure: true,
-        sameSite: 'lax',
-      }),
-      stringifySetCookie({
-        name: `${cognitoCookieUserKeyPrefix}.tokenScopesString`,
-        value: this._config.cognitoIdpClientScopes.join(' '),
-        path: '/',
-        sameSite: 'lax',
-        secure: true,
-      }),
-    ];
-  };
-
   private readonly _sendCognitoTokenRequest = async (domain: string, code: string, pkceData: AppCognitoPkceData) => {
     const url = `https://${this._config.cognitoIdpDomain}/oauth2/token`;
-    const requestConfig: RequestOptions = {
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': `Basic ${encodeBase64(`${this._config.cognitoIdpClientId}:${this._config.cognitoIdpClientSecret}`)}`,
-      },
-    };
+    const requestConfig = this._cognitoClientRequestOptions();
     const data = {
       grant_type: 'authorization_code',
       client_id: this._config.cognitoIdpClientId,
@@ -107,6 +48,6 @@ export class ParseAuthService extends BaseAuth {
     };
 
     const response = await this._sendCognitoRequestWithRetry(url, data, requestConfig);
-    return response.data;
+    return response.data as CognitoTokenResponse;
   };
 }

@@ -100,6 +100,39 @@ describe('CheckAuthService', () => {
     });
   });
 
+  it('should redirect to refresh if token verification fails and a refresh token is present', async () => {
+    const config = new AppConfig();
+    const request = {
+      headers: {
+        cookie: [{
+          key: 'cookie',
+          value: [
+            `CognitoIdentityServiceProvider.${mAppAuthServiceConfig.cognitoIdpClientId}.LastAuthUser=${mUserId}`,
+            `CognitoIdentityServiceProvider.${mAppAuthServiceConfig.cognitoIdpClientId}.${mUserId}.accessToken=${mCookieTokens.access}`,
+            `CognitoIdentityServiceProvider.${mAppAuthServiceConfig.cognitoIdpClientId}.${mUserId}.idToken=${mCookieTokens.id}`,
+            `CognitoIdentityServiceProvider.${mAppAuthServiceConfig.cognitoIdpClientId}.${mUserId}.refreshToken=${mCookieTokens.refresh}`,
+          ].join('; '),
+        }],
+        host: [{ key: 'host', value: 'example.com' }],
+      },
+      querystring: 'a=1',
+      uri: '/foo',
+    } as any;
+    mDecoder = Object.assign(mDecoder, {
+      decode: jest.fn().mockRejectedValue(new Error('expired')),
+    });
+
+    await config.update(AppConfigSource.STATIC, mAppAuthServiceConfig);
+    const service = new CheckAuthService({ config, crypter: mCrypter, decoder: mDecoder });
+    const response = await service.handle(request) as any;
+
+    const location = new URL(response.headers.location[0].value);
+    const state = JSON.parse(decodeBase64(String(location.searchParams.get('state')).replace(/[-_.]/g, (m) => ({ '-': '+', '_': '/', '.': '=' })[m] as string)));
+    expect(response.status).toEqual('307');
+    expect(`${location.origin}${location.pathname}`).toEqual(`https://example.com${mAppAuthServiceConfig.redirectPathAuthRefresh}`);
+    expect(state).toEqual({ redirectedFromUrl: 'https://example.com/foo?a=1' });
+  });
+
   it('should return unauthorized when request if policy check return allowed', async () => {
     const config = new AppConfig();
     const request = {

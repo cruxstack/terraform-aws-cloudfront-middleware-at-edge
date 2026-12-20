@@ -1,18 +1,25 @@
 import axios from 'axios';
-import { parseCookie } from 'cookie';
+import { parseCookie, stringifySetCookie } from 'cookie';
 import { Agent } from 'https';
 import { parse as qsParse, stringify as qsStringify } from 'querystring';
 import { AppConfig } from '../../commons/config';
 import { AppError, AppErrorName } from '../../commons/errors';
 import { AppJwtDecoderDecodedTokens, IJwtDecoder } from '../../commons/jwt-verifier';
 import { logger } from '../../commons/logger';
-import { parseUrlSafeBase64, sleep, stringifyUrlSafeBase64 } from '../../commons/utils';
+import { encodeBase64, parseUrlSafeBase64, sleep, stringifyUrlSafeBase64 } from '../../commons/utils';
 import { AppCognitoPkceData } from '../parse-auth';
 import { IOpaPolicy } from '../../opa/opa-policy';
 import type { CloudFrontHeaders, CloudFrontRequest, CloudFrontRequestResult } from 'aws-lambda';
 import type { AppCookies, AppRequestData, AppRequestStateData, AppResponseInput, Cookies, ICloudFrontRequestService } from '../../commons/types';
 import type { ICrypter } from '../../crypto/types';
 import type { RequestOptions } from 'https';
+import type { SetCookie } from 'cookie';
+
+export interface CognitoTokenResponse {
+  id_token: string;
+  access_token: string;
+  refresh_token?: string;
+}
 
 export interface IAuthOptions {
   config: AppConfig;
@@ -81,13 +88,28 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     return stringifyUrlSafeBase64(encryptedData);
   };
 
-  protected readonly _respondWithLoginRedirect = async (input: AppResponseInput) => {
-    const redirectedFromUrl = input.request.path === this._config.redirectPathAuthSignIn
+  protected readonly _requestedUrl = (request: AppRequestData) => {
+    const url = `https://${request.host}${request.path}?${qsStringify(request.querystring)}`;
+    return url.replace(/\?$/, ''); // strip trailing question mark if present
+  };
+
+  // keeps redirects on the host that received the request
+  protected readonly _safeRedirectUrl = (url: string | undefined, host: string) => {
+    try {
+      const parsed = new URL(url || '/', `https://${host}`);
+      return parsed.protocol === 'https:' && parsed.host === host ? (url || '/') : '/';
+    } catch {
+      return '/';
+    }
+  };
+
+  protected readonly _respondWithLoginRedirect = async (input: AppResponseInput, redirectedFromUrl?: string) => {
+    redirectedFromUrl ??= input.request.path === this._config.redirectPathAuthSignIn
       ? '/'
-      : `https://${input.request.host}${input.request.path}?${qsStringify(input.request.querystring)}`;
+      : this._requestedUrl(input.request);
     const pkceData = this.__generatePkceData();
     const state: AppRequestStateData = {
-      redirectedFromUrl: redirectedFromUrl.replace(/\?$/, ''), // strip trailing question mark if present
+      redirectedFromUrl,
       pkceCodeVerifier: pkceData.pkceCodeVerifier,
       pkceCodeChallenge: pkceData.pkceCodeChallenge,
     };
@@ -114,6 +136,15 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
         ],
       },
     };
+  };
+
+  protected readonly _respondWithRefreshRedirect = async (input: AppResponseInput) => {
+    const state = await this._encryptState({ redirectedFromUrl: this._requestedUrl(input.request) });
+    const qs = qsStringify({ state });
+    return this._respondWithRedirect({
+      request: input.request,
+      response: { location: `https://${input.request.host}${this._config.redirectPathAuthRefresh}?${qs}` },
+    });
   };
 
   protected readonly _respondWithRedirect = (input: AppResponseInput) => {
@@ -151,14 +182,17 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
   };
 
 
-  protected readonly _sendCognitoRequestWithRetry = async (url: string, data: Record<string, any>, options: RequestOptions) => {
+  protected readonly _sendCognitoRequestWithRetry = async (url: string, data: Record<string, any>, options: RequestOptions, expectJson = true) => {
     let attempts = 0;
     while (true) {
       ++attempts;
       try {
-        return await this._sendCognitoRequest(url, data, options);
+        return await this._sendCognitoRequest(url, data, options, expectJson);
       } catch (err) {
         logger.debug({ error: err, attempt: attempts }, 'failed cognito request attempt');
+        const status = axios.isAxiosError(err) ? err.response?.status ?? 0 : 0;
+        if (status >= 400 && status < 500)
+          throw new AppError(`cognito rejected the request: ${status}`, AppErrorName.COGNITO_ERROR);
         if (attempts >= this._maxAttempts)
           throw new AppError('failed cognito request', AppErrorName.COGNITO_ERROR);
         logger.debug('attempting request again after exponential backoff');
@@ -167,7 +201,7 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     }
   };
 
-  protected readonly _sendCognitoRequest = async (url: string, data: Record<string, any>, options: RequestOptions) => {
+  protected readonly _sendCognitoRequest = async (url: string, data: Record<string, any>, options: RequestOptions, expectJson = true) => {
     const response = await axios(url, {
       httpsAgent: new Agent({ keepAlive: true }),
       headers: options.headers as Record<string, string>,
@@ -177,7 +211,7 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     logger.debug({ response }, 'cognito request response');
 
     const contentType = String(response.headers['content-type'] ?? '');
-    if (!contentType.startsWith('application/json'))
+    if (expectJson && !contentType.startsWith('application/json'))
       throw new AppError(`cognito responsed incorrect content-type: ${contentType}`, AppErrorName.COGNITO_ERROR);
 
     return {
@@ -185,6 +219,36 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
       headers: response.headers as Record<string, any>,
       data: (await response.data) as { [k: string]: any },
     };
+  };
+
+  protected readonly _cognitoClientRequestOptions = (): RequestOptions => ({
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Authorization': `Basic ${encodeBase64(`${this._config.cognitoIdpClientId}:${this._config.cognitoIdpClientSecret}`)}`,
+    },
+  });
+
+  protected readonly _buildTokenCookies = async (tokens: CognitoTokenResponse) => {
+    const idTokenData = await this._decoder.decodeIdToken(tokens.id_token);
+    const userId = String(idTokenData['cognito:username']);
+    const names = this.__cookieNames(userId);
+    const cookies: [string, string | undefined][] = [
+      [names.hostedUi, 'true'],
+      [names.lastAuthUser, userId],
+      [names.accessToken, tokens.access_token],
+      [names.idToken, tokens.id_token],
+      [names.refreshToken, tokens.refresh_token],
+      [names.scopes, this._config.cognitoIdpClientScopes.join(' ')],
+    ];
+    return cookies
+      .filter(([, value]) => value !== undefined)
+      .map(([name, value]) => stringifySetCookie({ name, value, ...this.__cookieAttributes }));
+  };
+
+  protected readonly _buildClearedCookies = (userId: string) => {
+    const names = this.__cookieNames(userId);
+    const keys = userId ? Object.values(names) : [names.hostedUi, names.lastAuthUser];
+    return keys.map((name) => stringifySetCookie({ name, value: '', ...this.__cookieAttributes, expires: new Date(0) }));
   };
 
   protected readonly _readTokens = async (accessToken: string, idToken: string) => {
@@ -195,6 +259,20 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
       logger.debug({ accessToken, idToken }, 'failed to read tokens');
     }
     return result;
+  };
+
+  private readonly __cookieAttributes: Omit<SetCookie, 'name' | 'value'> = { path: '/', sameSite: 'lax', secure: true };
+
+  private readonly __cookieNames = (userId: string) => {
+    const prefix = `CognitoIdentityServiceProvider.${this._config.cognitoIdpClientId}`;
+    return {
+      hostedUi: 'amplify-signin-with-hostedUI',
+      lastAuthUser: `${prefix}.LastAuthUser`,
+      accessToken: `${prefix}.${userId}.accessToken`,
+      idToken: `${prefix}.${userId}.idToken`,
+      refreshToken: `${prefix}.${userId}.refreshToken`,
+      scopes: `${prefix}.${userId}.tokenScopesString`,
+    };
   };
 
   private readonly __getCookieNamesTemplate = (): AppCookies => {
