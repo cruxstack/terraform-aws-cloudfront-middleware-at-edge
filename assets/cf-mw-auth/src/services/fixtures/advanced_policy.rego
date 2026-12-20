@@ -4,9 +4,6 @@
 
 package auth_at_edge_authz
 
-import future.keywords.if
-import future.keywords.in
-
 default results := [{
 	"allowed": false,
 	"message": "unauthorized access",

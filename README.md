@@ -7,6 +7,8 @@ Cognito sign-in for a site, and URL rewrites driven by a
 ## Features
 
 - Require Cognito sign-in before CloudFront serves a site
+- Renew expired sessions with the refresh token, without a new sign-in
+- Sign out with one link, which also ends the Cognito session
 - Decide who gets in with an optional Rego policy over the user's tokens
 - Rewrite or redirect request URLs with a Rego policy
 - Cache behaviors for the sign-in routes, ready to add to a distribution
@@ -16,7 +18,7 @@ Cognito sign-in for a site, and URL rewrites driven by a
 
 ```hcl
 module "cloudfront_middleware_at_edge" {
-  source = "github.com/cruxstack/terraform-aws-cloudfront-middleware-at-edge?ref=v0.x.x"
+  source = "github.com/cruxstack/terraform-aws-cloudfront-middleware-at-edge?ref=v1.x.x"
 
   auth_service_config = {
     cognito_idp_arn           = "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_EXAMPLE"
@@ -75,8 +77,9 @@ for every input.
 | `opa_policy_content` | Rego policy that authorizes signed-in users. | `string` | `null` | no |
 | `opa_policy_data` | Data passed to the policy as `data`. | `map(string)` | `{}` | no |
 
-The app client needs a secret, the authorization code grant, and
-`https://<your domain>/_edge/auth/signin` as a callback URL.
+The app client needs a secret, the authorization code grant,
+`https://<your domain>/_edge/auth/signin` as a callback URL and
+`https://<your domain>/` as a sign-out URL.
 
 To wire the functions into a distribution:
 
@@ -87,8 +90,17 @@ To wire the functions into a distribution:
   never reach the origin, so any origin will do; the example uses a
   placeholder.
 
+The routes:
+
+- `/_edge/auth/signin` completes sign-in and returns the user to the page
+  they asked for.
+- `/_edge/auth/refresh` trades the refresh token for new tokens when they
+  expire. Without a valid refresh token, the user signs in again.
+- `/_edge/auth/signout` revokes the refresh token, clears the cookies and
+  signs out of Cognito. Link to it to sign users out.
+
 Without `opa_policy_content`, every signed-in user is allowed. A policy must
-use `package auth_at_edge_authz` and define `results`, a list whose first item
+use Rego v1 syntax and `package auth_at_edge_authz`, and define `results`, a list whose first item
 is `{ "allowed": <bool>, "message": <string> }`. The input has `request`
 (`host`, `path`, `querystring`, `cookies`) and `tokens` (`idToken`,
 `accessToken`, decoded). This policy allows users whose email matches a
@@ -96,8 +108,6 @@ pattern in `opa_policy_data`:
 
 ```rego
 package auth_at_edge_authz
-
-import future.keywords.if
 
 default results := [{"allowed": false, "message": "unauthorized access"}]
 
@@ -121,7 +131,7 @@ opa_policy_data = { email_patterns = "@example\\.com$" }
 | `log_level` | Log level of the function. | `string` | `"info"` |
 | `policy_content` | Rego policy that rewrites URLs. | `string` | a policy that changes nothing |
 
-The policy must use `package urlrewriter` and define `result`, a list whose
+The policy must use Rego v1 syntax and `package urlrewriter`, and define `result`, a list whose
 first item is applied. The input has `uri`, `uri_parts` (the path split on
 `/`) and `querystring`. Each item has `uri`, `querystring` and an optional
 `action`: `FORWARD` (the default) rewrites the request, and `REDIRECT_301` or
@@ -129,8 +139,6 @@ first item is applied. The input has `uri`, `uri_parts` (the path split on
 
 ```rego
 package urlrewriter
-
-import future.keywords.if
 
 default result := []
 
@@ -142,6 +150,20 @@ result := [{"uri": concat("", [input.uri, "index.html"]), "querystring": input.q
 
 Associate `urlrewrite_services.rewrite_url.fn_arn` with a cache behavior as a
 `viewer-request` or `origin-request` function.
+
+## Upgrading
+
+### From v0.x to v1
+
+- The module needs AWS provider 6.0 or newer.
+- The functions run on `nodejs26.x`. Lambda no longer creates or updates
+  `nodejs18.x` functions, so v0.x can't deploy them.
+- Policies must use Rego v1 syntax; the build fails on older syntax with a
+  `rego_parse_error`. `opa fmt --v0-v1 policy.rego` converts a policy.
+- Sign-out now ends the Cognito session through its logout endpoint. Add
+  `https://<your domain>/` to the app client's sign-out URLs.
+- Expired sessions go through `/_edge/auth/refresh` before sign-in. Nothing
+  changes if the distribution has every `auth_routes` behavior.
 
 ## License
 

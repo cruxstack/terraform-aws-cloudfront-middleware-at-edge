@@ -26,7 +26,7 @@ module "cognito_user_pool_client" {
   allowed_oauth_flows                  = ["code", ]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
   callback_urls                        = ["https://${local.domain_name}/_edge/auth/signin"]
-  logout_urls                          = ["https://google.com"]
+  logout_urls                          = ["https://${local.domain_name}/"]
   supported_identity_providers         = ["COGNITO"]
 
   explicit_auth_flows = [

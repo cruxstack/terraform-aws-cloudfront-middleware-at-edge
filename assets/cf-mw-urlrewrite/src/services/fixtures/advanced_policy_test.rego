@@ -1,11 +1,6 @@
 package urlrewriter
 
-import future.keywords.contains
-import future.keywords.every
-import future.keywords.if
-import future.keywords.in
-
-gen_request(uri, querystring) = value if {
+gen_request(uri, querystring) := value if {
 	value := {
 		"uri": uri,
 		"uri_parts": split(trim_suffix(trim_prefix(uri, "/"), "/"), "/"),

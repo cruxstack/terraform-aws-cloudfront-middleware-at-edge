@@ -5,8 +5,8 @@ locals {
   urlrewrite_service_enabled = local.enabled && var.urlrewrite_service_config.enabled
 
   # tflint-ignore: terraform_unused_declarations
-  aws_account_id  = one(data.aws_caller_identity.current[*].account_id)
-  aws_region_name = one(data.aws_region.current[*].region)
+  aws_account_id  = var.aws_account_id != "" ? var.aws_account_id : one(data.aws_caller_identity.current[*].account_id)
+  aws_region_name = var.aws_region_name != "" ? var.aws_region_name : one(data.aws_region.current[*].region)
   aws_partition   = one(data.aws_partition.current[*].partition)
 
   service_config = {
@@ -65,8 +65,7 @@ locals {
   urlrewrite_service_names = toset([for svc_name, svc_opts in local.service_config : svc_name if svc_opts.enabled && svc_opts.type == "urlrewrite"])
 
   urlrewrite_service_config = {
-    logLevel   = var.urlrewrite_service_config.log_level
-    policyPath = "/opt/app/dist/policy.wasm"
+    logLevel = var.urlrewrite_service_config.log_level
   }
 
   urlrewrite_policy_content = coalesce(
@@ -211,7 +210,7 @@ resource "aws_lambda_function" "auth_service" {
   filename      = module.auth_service_code.artifact_package_path
   handler       = local.service_config[each.key].handler
   publish       = true
-  runtime       = "nodejs18.x"
+  runtime       = "nodejs26.x"
   timeout       = 5
   role          = aws_iam_role.this[0].arn
   layers        = []
@@ -278,11 +277,11 @@ resource "random_string" "urlrewrite_service" {
 resource "aws_lambda_function" "urlrewrite_service" {
   for_each = local.urlrewrite_service_names
 
-  function_name = "${module.mw_urlrewrite_service_label[each.key].id}- ${random_string.urlrewrite_service[each.key].result}"
+  function_name = "${module.mw_urlrewrite_service_label[each.key].id}-${random_string.urlrewrite_service[each.key].result}"
   filename      = module.urlrewrite_service_code.artifact_package_path
   handler       = local.service_config[each.key].handler
   publish       = true
-  runtime       = "nodejs18.x"
+  runtime       = "nodejs26.x"
   timeout       = 5
   role          = aws_iam_role.this[0].arn
   layers        = []

@@ -1,11 +1,6 @@
 package urlrewriter
 
-import future.keywords.contains
-import future.keywords.every
-import future.keywords.if
-import future.keywords.in
-
-rules = [
+rules := [
 	{
 		# /product/:productId/:productSerial
 		"match_uri_parts": ["product"],
