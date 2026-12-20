@@ -1,6 +1,6 @@
 import { pino, Logger, LogFn } from 'pino';
 
-export type LoggerLib = (...args: any[]) => Logger;
+export type LoggerLib = (...args: any[]) => Logger<any>;
 
 export type AppLoggerLogFn = LogFn;
 
@@ -12,7 +12,7 @@ export interface AppLoggerConfig {
 export class AppLogger {
   private _lib: LoggerLib;
 
-  private _logger: Logger;
+  private _logger: Logger<any>;
 
   constructor(lib?: LoggerLib) {
     this._lib = lib || pino;

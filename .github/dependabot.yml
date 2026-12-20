@@ -28,6 +28,10 @@ updates:
       - /assets/cf-mw-urlrewrite
     multi-ecosystem-group: dependencies
     patterns: ["*"]
+    ignore:
+      # typescript-eslint and ts-jest don't support typescript 7 yet
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 5
     groups:

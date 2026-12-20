@@ -12,7 +12,7 @@ interface IOpaLoadedPolicy<T = any, R = any> {
 
 type OpaPolicyWasm = BufferSource | WebAssembly.Module;
 
-type OpaPolicyLoader = (regoWasm: OpaPolicyWasm, memoryDescriptor?: number | WebAssembly.MemoryDescriptor | undefined, customBuiltins?: { [builtinName: string]: Function; } | undefined) => Promise<IOpaLoadedPolicy>;
+type OpaPolicyLoader = (regoWasm: OpaPolicyWasm, memoryDescriptor?: number | WebAssembly.MemoryDescriptor | undefined, customBuiltins?: { [builtinName: string]: (...args: any[]) => unknown; } | undefined) => Promise<IOpaLoadedPolicy>;
 
 export class OpaPolicy<T = any, R = any> {
   protected readonly _loader: OpaPolicyLoader;

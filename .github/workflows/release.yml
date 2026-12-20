@@ -13,27 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 18
-      - name: Tests for auth-at-edge
-        run: |
-          cd assets/cf-mw-auth
-          npm install
-          npm test
-      - name: Tests for url-rewriter
-        run: |
-          cd assets/cf-mw-urlrewrite
-          npm install
-          npm test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Bump Version
         id: tag_version
         uses: cruxstack/gh-create-semver-tag-action@81a68a34ab1fb48f4568ddd10e76caf9a608108e # v1.0.0
         with:
           bump-default: minor
           bump-rules: bug:patch:Fixes,chore:patch:Chores,docs:patch:Documentation,feat:minor:Features,refactor:minor:Refactors,test:patch:Tests,ci:patch:Development,dev:patch:Development
+
       - name: Create Release
         if: steps.tag_version.outputs.tag != ''
         uses: cruxstack/gh-create-release-action@3a56a12ce0c6e8083dc90eb7f77805d72423b3fe # v1.0.0

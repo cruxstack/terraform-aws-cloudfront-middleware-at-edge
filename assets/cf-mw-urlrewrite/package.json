@@ -10,7 +10,7 @@
     }
   ],
   "scripts": {
-    "build": "npx tsc --noEmit && npx esbuild ./src/index.ts --bundle --platform=node --target=node18 --loader:.html=text --external:aws-lambda --log-level=warning --sourcemap --outfile=dist/index.js --minify",
+    "build": "tsc --noEmit && esbuild ./src/index.ts --bundle --platform=node --target=node26 --loader:.html=text --external:aws-lambda --log-level=warning --sourcemap --outfile=dist/index.js --minify",
     "opa-build": "npm run opa-build:advanced_policy && npm run opa-build:sample_policy",
     "opa-build:advanced_policy": "opa build -t wasm -e urlrewriter/result ./src/services/fixtures/advanced_policy.rego && tar -zxv -C ./src/services/fixtures/ -f bundle.tar.gz '/policy.wasm' && mv ./src/services/fixtures/policy.wasm ./src/services/fixtures/advanced_policy.wasm",
     "opa-build:sample_policy": "opa build -t wasm -e sample/validate ./src/opa/fixtures/sample_policy.rego && tar -zxv -C ./src/opa/fixtures/ -f bundle.tar.gz '/policy.wasm' && mv ./src/opa/fixtures/policy.wasm ./src/opa/fixtures/sample_policy.wasm",
@@ -18,8 +18,8 @@
     "opa-test:sample_policy": "opa test -v ./src/opa/fixtures/sample_policy.rego ./src/opa/fixtures/sample_policy_test.rego",
     "opa-test:advanced_policy": "opa test -v ./src/services/fixtures/advanced_policy.rego ./src/services/fixtures/advanced_policy_test.rego",
     "test": "jest --coverage",
-    "tsc": "npx tsc",
-    "lint": "npx eslint src/**/*.ts"
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
   },
   "license": "Apache-2.0",
   "dependencies": {
@@ -27,23 +27,23 @@
     "pino": "^10.4.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@jest/globals": "^30.5.2",
-    "@tsconfig/node18": "^18.2.8",
+    "@tsconfig/node26": "^26.0.2",
     "@types/aws-lambda": "^8.10.165",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
     "aws-sdk-client-mock": "^4.1.0",
     "aws-sdk-client-mock-jest": "^4.1.0",
     "esbuild": "^0.28.2",
-    "eslint": "^8.44.0",
-    "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-airbnb-typescript": "^18.0.0",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-jest": "^29.17.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-jest": "^29.18.2",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
-    "typescript": "^7.0.2"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

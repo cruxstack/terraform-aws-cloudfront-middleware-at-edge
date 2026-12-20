@@ -43,7 +43,7 @@ describe('UrlRewriterService', () => {
       const request = makeRequest(cfRequestEvents.authed, { uri: '/foo', querystring: 'foo=bar' });
       const result = await urlRewriter.handle(request) as CloudFrontResultResponse;
 
-      expect(result != null);
+      expect(result).toBeDefined();
       expect(result.status).toEqual('301');
       expect(result.headers?.location?.[0]?.value).toEqual('/foo/?foo=bar');
     });
@@ -52,7 +52,7 @@ describe('UrlRewriterService', () => {
       const request = makeRequest(cfRequestEvents.authed, { uri: '/foo/', querystring: 'foo=bar' });
       const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-      expect(result != null);
+      expect(result).toBeDefined();
       expect(result.uri).toEqual('/foo/index.html');
       expect(result.querystring).toEqual('foo=bar');
     });
@@ -62,7 +62,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/product/testing-foo-00000000-aaaa-bbbb-cccc-111111111111/', querystring: 'foo=bar' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/product/index.html');
         expect(result.querystring).toEqual('foo=bar&productId=00000000-aaaa-bbbb-cccc-111111111111');
       });
@@ -71,7 +71,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/product/testing-foo-00000000-aaaa-bbbb-cccc-111111111111/123', querystring: 'foo=bar' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/product/index.html');
         expect(result.querystring).toEqual('foo=bar&productId=00000000-aaaa-bbbb-cccc-111111111111&productSerial=123');
 
@@ -83,7 +83,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/withdrawal/' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/withdrawal/index.html');
         expect(result.querystring).toEqual('');
       });
@@ -92,7 +92,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/withdrawal/00000000-aaaa-bbbb-cccc-222222222222' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/product/index.html');
         expect(result.querystring).toEqual('productId=00000000-aaaa-bbbb-cccc-222222222222');
       });
@@ -101,7 +101,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/withdrawal/00000000-aaaa-bbbb-cccc-222222222222/234' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/withdrawal/index.html');
         expect(result.querystring).toEqual('productId=00000000-aaaa-bbbb-cccc-222222222222&productSerial=234');
       });
@@ -112,7 +112,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/drops/' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/drops/index.html');
         expect(result.querystring).toEqual('');
       });
@@ -121,7 +121,7 @@ describe('UrlRewriterService', () => {
         const request = makeRequest(cfRequestEvents.authed, { uri: '/drops/00000000-aaaa-bbbb-cccc-333333333333' });
         const result = await urlRewriter.handle(request) as CloudFrontRequest;
 
-        expect(result != null);
+        expect(result).toBeDefined();
         expect(result.uri).toEqual('/drops/index.html');
         expect(result.querystring).toEqual('dropId=00000000-aaaa-bbbb-cccc-333333333333');
       });

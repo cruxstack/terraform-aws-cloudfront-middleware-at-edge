@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { parse as cookieParse } from 'cookie';
+import { parseCookie } from 'cookie';
 import { Agent } from 'https';
 import { parse as qsParse, stringify as qsStringify } from 'querystring';
 import { AppConfig } from '../../commons/config';
@@ -156,7 +156,7 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     while (true) {
       ++attempts;
       try {
-        return await this._sendCognitoRequest(url, data, options);  // @ts-ignore
+        return await this._sendCognitoRequest(url, data, options);
       } catch (err) {
         logger.debug({ error: err, attempt: attempts }, 'failed cognito request attempt');
         if (attempts >= this._maxAttempts)
@@ -176,8 +176,9 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     });
     logger.debug({ response }, 'cognito request response');
 
-    if (!response.headers['content-type']?.startsWith('application/json'))
-      throw new AppError(`cognito responsed incorrect content-type: ${response.headers['content-type']}`, AppErrorName.COGNITO_ERROR);
+    const contentType = String(response.headers['content-type'] ?? '');
+    if (!contentType.startsWith('application/json'))
+      throw new AppError(`cognito responsed incorrect content-type: ${contentType}`, AppErrorName.COGNITO_ERROR);
 
     return {
       status: response.status,
@@ -230,6 +231,6 @@ export abstract class BaseAuth implements ICloudFrontRequestService {
     if (!headers.cookie)
       return {};
 
-    return headers.cookie.reduce((obj, header) => Object.assign(obj, cookieParse(header.value)), {});
+    return headers.cookie.reduce((obj, header) => Object.assign(obj, parseCookie(header.value)), {});
   };
 }

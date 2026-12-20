@@ -23,7 +23,7 @@ describe('ParseAuthService', () => {
   it('should redirect if authorization code and state inputs are valid', async () => {
     const config = new AppConfig();
     let error: unknown;
-    let request = {
+    const request = {
       'clientIp': '127.0.0.1',
       'headers': {
         'host': [{
@@ -82,10 +82,10 @@ describe('ParseAuthService', () => {
     });
   });
 
-  it('should redirect if authorization code and state inputs are valid', async () => {
+  it('should redirect to sign in if the request has no authorization code', async () => {
     const config = new AppConfig();
     let error: unknown;
-    let request = {
+    const request = {
       'clientIp': '127.0.0.1',
       'headers': {
         'host': [{

@@ -33,13 +33,11 @@ export const decodeBase64 = (data: string, encoding?: BufferEncoding): string =>
 
 export const stringifyUrlSafeBase64 = (data: string, trimPadding?: boolean): string => {
   data = trimPadding ? data.replace(/=/, '') : data;
-  // @ts-expect-error
-  return data.replace(/[+/=]/g, (m) => B64_URLSAFE_MAP.encode[m]);
+  return data.replace(/[+/=]/g, (m) => B64_URLSAFE_MAP.encode[m as keyof typeof B64_URLSAFE_MAP.encode]);
 };
 
 export const parseUrlSafeBase64 = (data: string) => {
-  // @ts-expect-error
-  return data.replace(/[-_.]/g, (m) => B64_URLSAFE_MAP.decode[m]);
+  return data.replace(/[-_.]/g, (m) => B64_URLSAFE_MAP.decode[m as keyof typeof B64_URLSAFE_MAP.decode]);
 };
 
 export const isBase64 = (data: string): boolean => {

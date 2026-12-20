@@ -1,11 +1,11 @@
 # ------------------------------------------------------------------- base ---
 
-FROM node:25 as base
+FROM node:26.15.1-trixie-slim AS base
 
 RUN mkdir -p /opt/app
 WORKDIR /opt/app
 
-ENV NODE_ENV development
+ENV NODE_ENV=development
 
 # intentally not installing node_modules inside the /opt/app dir; this makes
 # for a better experience when using image in development environment
@@ -16,20 +16,17 @@ ADD ./ ./
 
 # -------------------------------------------------------------------- test ---
 
-FROM base as test
+FROM base AS test
 
-RUN npm run test
+RUN npm run lint && npm run test
 
-# -------------------------------------------------------------------- test ---
+# ------------------------------------------------------------------- build ---
 
-FROM test as build
+FROM openpolicyagent/opa:0.47.4-static AS opa
 
-ENV OPA_VERSION=0.47.4
-RUN SYSTEM_ARCH=$(dpkg --print-architecture) \
-    && curl -L -o opa https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_${SYSTEM_ARCH}_static \
-    && mv opa /usr/bin/opa \
-    && chmod +x /usr/bin/opa \
-    && opa -h
+FROM test AS build
+
+COPY --from=opa /opa /usr/bin/opa
 
 RUN npm run build
 
@@ -41,7 +38,7 @@ RUN opa build -t wasm -e urlrewriter/result /opt/app/dist/policy.rego \
 
 # ----------------------------------------------------------------- package ---
 
-FROM alpine:latest as package
+FROM alpine:3.25.1 AS package
 
 RUN apk add jq
 
@@ -55,4 +52,3 @@ RUN echo "$SERVICE_CONFIG_ENCODED" | base64 -d | jq > /opt/app/dist/configuratio
 RUN apk add zip \
     && cd /opt/app/dist \
     && zip -r /tmp/package.zip .
-
