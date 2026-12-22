@@ -18,7 +18,7 @@ Cognito sign-in for a site, and URL rewrites driven by a
 
 ```hcl
 module "cloudfront_middleware_at_edge" {
-  source = "github.com/cruxstack/terraform-aws-cloudfront-middleware-at-edge?ref=v1.x.x"
+  source = "github.com/cruxstack/terraform-aws-cloudfront-middleware-at-edge?ref=v2.x.x"
 
   auth_service_config = {
     cognito_idp_arn           = "arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_EXAMPLE"
@@ -36,8 +36,9 @@ data "http" "cognito_jwks" {
 ```
 
 Lambda@Edge functions must be created in `us-east-1`, so give the module an
-AWS provider for that region. The machine running Terraform needs Docker,
-which builds the functions. See [`examples/complete`](examples/complete) for a
+AWS provider for that region. The machine running Terraform needs a
+BuildKit endpoint, such as Docker Desktop, OrbStack or `BUILDKIT_HOST`, which
+builds the functions. See [`examples/complete`](examples/complete) for a
 site on S3 and CloudFront with sign-in.
 
 ## Inputs
