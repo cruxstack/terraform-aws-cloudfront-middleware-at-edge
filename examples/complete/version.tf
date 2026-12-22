@@ -4,9 +4,5 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 6.0.0"
     }
-    docker = {
-      source  = "kreuzwerker/docker"
-      version = ">= 3.0.0"
-    }
   }
 }

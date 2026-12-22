@@ -168,19 +168,46 @@ module "mw_auth_service_label" {
   context    = module.mw_service_label.context
 }
 
-module "auth_service_code" {
-  source  = "cruxstack/artifact-packager/docker"
-  version = "1.4.0"
+removed {
+  from = module.auth_service_code
 
-  enabled                = local.auth_service_enabled
-  attributes             = ["auth"]
-  artifact_src_path      = "/tmp/package.zip"
-  artifact_dst_directory = "${path.module}/dist"
-  docker_build_context   = abspath("${path.module}/assets/cf-mw-auth")
-  docker_build_args      = { SERVICE_CONFIG_ENCODED = base64encode(jsonencode(local.auth_service_config)), SERVICE_POLICY_ENCODED = base64encode(coalesce(var.auth_service_config.opa_policy_content, local.auth_service_config_default_opa_policy_content)) }
-  docker_build_target    = "package"
+  lifecycle {
+    destroy = false
+  }
+}
 
-  context = module.mw_service_label.context
+locals {
+  auth_service_build_args = {
+    SERVICE_CONFIG_ENCODED = base64encode(jsonencode(local.auth_service_config))
+    SERVICE_POLICY_ENCODED = base64encode(coalesce(var.auth_service_config.opa_policy_content, local.auth_service_config_default_opa_policy_content))
+  }
+  auth_service_artifact_path = "${path.module}/dist/auth-${substr(sha256(jsonencode([
+    local.auth_service_build_args,
+    one(data.buildkit_context.auth_service[*].digest),
+  ])), 0, 12)}.zip"
+}
+
+data "buildkit_context" "auth_service" {
+  count = local.auth_service_enabled ? 1 : 0
+
+  path = abspath("${path.module}/assets/cf-mw-auth")
+}
+
+resource "buildkit_artifact" "auth_service" {
+  count = local.auth_service_enabled ? 1 : 0
+
+  build_context     = abspath("${path.module}/assets/cf-mw-auth")
+  dockerfile        = "Dockerfile"
+  target            = "package"
+  artifact_src_path = "/tmp/package.zip"
+  artifact_src_type = "zip"
+  artifact_dst_path = local.auth_service_artifact_path
+
+  build_args = local.auth_service_build_args
+
+  triggers = {
+    context = data.buildkit_context.auth_service[0].digest
+  }
 }
 
 resource "random_password" "auth_service_oidc_state_encrypt_key" {
@@ -207,7 +234,7 @@ resource "aws_lambda_function" "auth_service" {
   for_each = local.auth_service_names
 
   function_name = "${module.mw_auth_service_label[each.key].id}-${random_string.auth_service[each.key].result}"
-  filename      = module.auth_service_code.artifact_package_path
+  filename      = local.auth_service_artifact_path
   handler       = local.service_config[each.key].handler
   publish       = true
   runtime       = "nodejs26.x"
@@ -222,7 +249,7 @@ resource "aws_lambda_function" "auth_service" {
   }
 
   depends_on = [
-    module.auth_service_code
+    buildkit_artifact.auth_service
   ]
 }
 
@@ -246,19 +273,46 @@ module "mw_urlrewrite_service_label" {
   context    = module.mw_service_label.context
 }
 
-module "urlrewrite_service_code" {
-  source  = "cruxstack/artifact-packager/docker"
-  version = "1.4.0"
+removed {
+  from = module.urlrewrite_service_code
 
-  enabled                = local.urlrewrite_service_enabled
-  attributes             = ["urlrewrite"]
-  artifact_dst_directory = "${path.module}/dist"
-  artifact_src_path      = "/tmp/package.zip"
-  docker_build_context   = abspath("${path.module}/assets/cf-mw-urlrewrite")
-  docker_build_args      = { SERVICE_CONFIG_ENCODED = base64encode(jsonencode(local.urlrewrite_service_config)), SERVICE_POLICY_ENCODED = base64encode(local.urlrewrite_policy_content) }
-  docker_build_target    = "package"
+  lifecycle {
+    destroy = false
+  }
+}
 
-  context = module.mw_service_label.context
+locals {
+  urlrewrite_service_build_args = {
+    SERVICE_CONFIG_ENCODED = base64encode(jsonencode(local.urlrewrite_service_config))
+    SERVICE_POLICY_ENCODED = base64encode(local.urlrewrite_policy_content)
+  }
+  urlrewrite_service_artifact_path = "${path.module}/dist/urlrewrite-${substr(sha256(jsonencode([
+    local.urlrewrite_service_build_args,
+    one(data.buildkit_context.urlrewrite_service[*].digest),
+  ])), 0, 12)}.zip"
+}
+
+data "buildkit_context" "urlrewrite_service" {
+  count = local.urlrewrite_service_enabled ? 1 : 0
+
+  path = abspath("${path.module}/assets/cf-mw-urlrewrite")
+}
+
+resource "buildkit_artifact" "urlrewrite_service" {
+  count = local.urlrewrite_service_enabled ? 1 : 0
+
+  build_context     = abspath("${path.module}/assets/cf-mw-urlrewrite")
+  dockerfile        = "Dockerfile"
+  target            = "package"
+  artifact_src_path = "/tmp/package.zip"
+  artifact_src_type = "zip"
+  artifact_dst_path = local.urlrewrite_service_artifact_path
+
+  build_args = local.urlrewrite_service_build_args
+
+  triggers = {
+    context = data.buildkit_context.urlrewrite_service[0].digest
+  }
 }
 
 resource "random_string" "urlrewrite_service" {
@@ -278,7 +332,7 @@ resource "aws_lambda_function" "urlrewrite_service" {
   for_each = local.urlrewrite_service_names
 
   function_name = "${module.mw_urlrewrite_service_label[each.key].id}-${random_string.urlrewrite_service[each.key].result}"
-  filename      = module.urlrewrite_service_code.artifact_package_path
+  filename      = local.urlrewrite_service_artifact_path
   handler       = local.service_config[each.key].handler
   publish       = true
   runtime       = "nodejs26.x"
@@ -293,7 +347,7 @@ resource "aws_lambda_function" "urlrewrite_service" {
   }
 
   depends_on = [
-    module.urlrewrite_service_code
+    buildkit_artifact.urlrewrite_service
   ]
 }
 
